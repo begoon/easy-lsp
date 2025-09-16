@@ -15,4 +15,5 @@
             "preLaunchTask": "npm: compile"
         }
     ],
+    "easy.trace.server": "verbose",
 }
