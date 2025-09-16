@@ -1,0 +1,57 @@
+{
+    "name": "easy-lsp",
+    "displayName": "Easy LSP",
+    "publisher": "local",
+    "version": "0.0.1",
+    "engines": {
+        "vscode": "^1.90.0"
+    },
+    "categories": [
+        "Programming Languages"
+    ],
+    "activationEvents": [
+        "onLanguage:easy"
+    ],
+    "main": "./out/extension.js",
+    "contributes": {
+        "languages": [
+            {
+                "id": "easy",
+                "aliases": [
+                    "Easy"
+                ],
+                "extensions": [
+                    ".easy"
+                ]
+            }
+        ],
+        "configuration": {
+            "type": "object",
+            "title": "Easy LSP",
+            "properties": {
+                "easy.pythonPath": {
+                    "type": "string",
+                    "default": "${extensionPath}/.venv/bin/python3"
+                },
+                "easy.serverPath": {
+                    "type": "string",
+                    "default": "${extensionPath}/server.py"
+                }
+            }
+        }
+    },
+    "scripts": {
+        "compile": "tsc -p ./",
+        "watch": "tsc -w -p ./",
+        "package": "npm run compile && vsce package"
+    },
+    "devDependencies": {
+        "@types/node": "^20.0.0",
+        "@types/vscode": "^1.90.0",
+        "typescript": "^5.6.2",
+        "@vscode/vsce": "^3.0.0"
+    },
+    "dependencies": {
+        "vscode-languageclient": "^9.0.1"
+    }
+}

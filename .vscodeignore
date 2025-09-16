@@ -1,0 +1,17 @@
+# Exclude sources you don't need in the vsix
+**/.git/**
+**/.github/**
+**/.vscode/**
+node_modules/**
+src/**          # we only need compiled out/
+.vscode-test/**
+*.map
+
+# Include what we DO need
+!out/**
+!server.py
+!server/**      # if you have multiple .py files
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE
