@@ -1,8 +1,19 @@
-#!/usr/bin/env python3
-
 import json
 import re
 import sys
+from typing import Any
+
+from lexer import InputText, Lexer, Token
+from parser import (
+    FUNCTION,
+    PROCEDURE,
+    BuiltinFunction,
+    Parser,
+    Variable,
+    functions_list,
+    procedures_list,
+    variables_list,
+)
 
 STDIN = sys.stdin.buffer
 STDOUT = sys.stdout.buffer
@@ -11,60 +22,90 @@ _documents = {}  # uri -> {"text": str, "version": int}
 
 
 def compiler_index_document(uri: str, text: str):
-    _documents[uri] = text
+    filename = uri.split("://", 1)[-1]
+    tracer("espls/index: " + filename)
+    input = InputText(text=text, filename=filename)
+    try:
+        lexer = Lexer(input)
+        tokens = lexer.tokens()
+
+        _documents[uri] = text
+        _documents[uri + "#tokens"] = tokens
+        tracer(f"espls/index: {len(tokens)} tokens")
+
+        program = Parser(tokens).program()
+        _documents[uri + "#ast"] = program
+        tracer(f"espls/index: AST root {type(program).__name__}")
+
+        _documents[uri + "#variables"] = variables_list
+        _documents[uri + "#procedures"] = procedures_list
+        _documents[uri + "#functions"] = functions_list
+
+    except Exception as e:
+        print(f"lexer/parser error: {e}", file=sys.stderr)
+        return
 
 
 def compiler_hover(uri: str, line: int, character: int):
-    text = _documents.get(uri)
-    if text is None:
-        return None
-    off = _lc_to_offset(text, line, character)
-    if off is None:
-        return None
-    # Find word under cursor
-    start = off
-    while start > 0 and re.match(r"[A-Za-z0-9_]", text[start - 1] or ""):
-        start -= 1
-    end = off
-    n = len(text)
-    while end < n and re.match(r"[A-Za-z0-9_]", text[end] or ""):
-        end += 1
-    if start == end:
-        return None
-    word = text[start:end]
-    return f"**symbol** `{word}`\n\n_demo hover from server.py_"
+    tracer(f"espls/hover: {uri=} {line=} {character=}")
 
+    tokens: list[Token] = _documents.get(uri + "#tokens", [])
 
-def _lc_to_offset(text: str, line: int, ch: int):
-    if line < 0:
-        return None
-    i = 0
-    cur = 0
-    start = 0
-    n = len(text)
-    while i < n and cur < line:
-        if text[i] == "\n":
-            cur += 1
-            start = i + 1
-        i += 1
-    if cur != line:
-        return None
-    return min(start + ch, n)
+    token = next(
+        (
+            v
+            for v in tokens
+            if v.line == line + 1
+            and v.character <= character < v.character + len(v.value)
+        ),
+        None,
+    )
+    if token is None:
+        return "..."
 
+    hint = f"**token** `{token.value}` of type `{token.type}`\n\n"
 
-# ---------------------------------------------------------------
+    hover_name = token.value
+
+    variables: dict[str, Variable] = _documents.get(uri + "#variables", {})
+    for name, v in variables.items():
+        tracer(f"{hover_name=} {name=} {v=}")
+        if name.endswith("|" + hover_name):
+            hint += f"**variable** `{name}` of type `{v.type.c()}`\n\n"
+            break
+
+    def format_arguments(args: list[Variable]) -> str:
+        return "(" + ", ".join([v.c() for v in args or []]) + ")"
+
+    procedures: dict[str, PROCEDURE] = _documents.get(uri + "#procedures", {})
+    for name, procedure in procedures.items():
+        if procedure.name == hover_name:
+            arguments = format_arguments(procedure.arguments)
+            hint += f"**procedure** `{name}{arguments}`\n"
+            break
+
+    functions: dict[str, FUNCTION] = _documents.get(uri + "#functions", {})
+    for name, function in functions.items():
+        if function.name == hover_name:
+            type = function.type.c()
+            if isinstance(function, BuiltinFunction):
+                hint += f"**builtin function** `{name} {type}`\n\n"
+            else:
+                arguments = format_arguments(function.arguments)
+                hint += f"**function** `{name} {type} {arguments}`\n\n"
+
+    return hint
 
 
 # ---- LSP plumbing (very small JSON-RPC over Content-Length) ----
 
 
-def log(msg):
+def tracer(msg):
     print(msg, file=sys.stderr, flush=True)
 
 
 def send(msg: dict):
     data = json.dumps(msg, separators=(",", ":"), ensure_ascii=False).encode()
-    log(f">>> {data.decode('utf-8')}")
     STDOUT.write(f"Content-Length: {len(data)}\r\n\r\n".encode("ascii"))
     STDOUT.write(data)
     STDOUT.flush()
@@ -81,7 +122,7 @@ def notify(method, params=None):
     send({"jsonrpc": "2.0", "method": method, "params": params or {}})
 
 
-def read_message():
+def read_message() -> dict[str, Any] | None:
     content_length = None
     while True:
         line = STDIN.readline()
@@ -97,18 +138,17 @@ def read_message():
     body = STDIN.read(content_length)
     if not body:
         return None
-    log(f"<<< {body.decode()}")
-    return json.loads(body.decode())
+    message = body.decode()
+    return json.loads(message)
 
 
-# ----------------- Handlers -----------------
 def on_initialize(id_, params):
     capabilities = {
         "capabilities": {
             "hoverProvider": True,
             "textDocumentSync": {
                 "openClose": True,
-                "change": 1,  # TextDocumentSyncKind = 1 (Full sync)
+                "change": 1,  # TextDocumentSyncKind = 1 (full sync)
             },
         }
     }
@@ -116,7 +156,7 @@ def on_initialize(id_, params):
 
 
 def on_initialized(_params):
-    pass  # no-op
+    pass
 
 
 def on_shutdown(id_):
@@ -155,22 +195,19 @@ def on_did_close(params):
 
 
 def on_hover(id_, params):
-    td = params["textDocument"]
-    pos = params["position"]
-    uri = td["uri"]
-    line = pos["line"]
-    character = pos["character"]
-    md = compiler_hover(uri, line, character)
-    if md is None:
+    text_document = params["textDocument"]
+    position = params["position"]
+    uri = text_document["uri"]
+    line = position["line"]
+    character = position["character"]
+    response = compiler_hover(uri, line, character)
+    if response is None:
         respond(id_, None)
         return
-    # LSP Hover: { contents: MarkupContent | MarkedString | MarkedString[];
-    # range?: Range }
-    result = {"contents": {"kind": "markdown", "value": md}}
+    result = {"contents": {"kind": "markdown", "value": response}}
     respond(id_, result)
 
 
-# ----------------- Main loop -----------------
 def main():
     while True:
         msg = read_message()

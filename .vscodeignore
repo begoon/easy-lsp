@@ -3,7 +3,7 @@
 **/.github/**
 **/.vscode/**
 node_modules/**
-src/**          # we only need compiled out/
+src/**
 .vscode-test/**
 *.map
 

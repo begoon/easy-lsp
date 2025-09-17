@@ -23,10 +23,9 @@ export async function activate(context: vscode.ExtensionContext) {
     child.stderr.on("data", (chunk) => {
         console.error("[Easy LSP server stderr]", chunk.toString());
     });
-    child.on("error", (err) => {
-        vscode.window.showErrorMessage(
-            `Failed to start Easy LSP server: ${err.message}\npython="${python}", server="${server}"`
-        );
+    child.on("error", (error) => {
+        vscode.window.showErrorMessage(`Failed to start Easy LSP server: ${error.message}`);
+        vscode.window.showErrorMessage(`python="${python}", server="${server}"`);
     });
 
     const serverOptions: ServerOptions = async () => {
@@ -45,7 +44,6 @@ export async function activate(context: vscode.ExtensionContext) {
     client = new LanguageClient("easy", "Easy LSP", serverOptions, clientOptions);
     client.setTrace(Trace.Verbose);
 
-    // Dispose the client and kill the child on shutdown
     context.subscriptions.push(client);
     context.subscriptions.push(
         new vscode.Disposable(() => {
