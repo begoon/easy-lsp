@@ -69,7 +69,6 @@ def compiler_hover(uri: str, line: int, character: int):
 
     variables: dict[str, Variable] = _documents.get(uri + "#variables", {})
     for name, v in variables.items():
-        tracer(f"{hover_name=} {name=} {v=}")
         if name.endswith("|" + hover_name):
             hint += f"**variable** `{name}` of type `{v.type.c()}`\n\n"
             break

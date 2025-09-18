@@ -21,10 +21,10 @@ export async function activate(context: vscode.ExtensionContext) {
     let child = spawn(python, [server], { stdio: ["pipe", "pipe", "pipe"] });
 
     child.stderr.on("data", (chunk) => {
-        console.error("[Easy LSP server stderr]", chunk.toString());
+        console.error("[espls stderr]", chunk.toString());
     });
     child.on("error", (error) => {
-        vscode.window.showErrorMessage(`Failed to start Easy LSP server: ${error.message}`);
+        vscode.window.showErrorMessage(`failed to start espls server: ${error.message}`);
         vscode.window.showErrorMessage(`python="${python}", server="${server}"`);
     });
 
