@@ -9,8 +9,6 @@ src/**
 
 # Include what we DO need
 !out/**
-!server.py
-!server/**      # if you have multiple .py files
 !package.json
 !README.md
 !CHANGELOG.md

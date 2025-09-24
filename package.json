@@ -9,9 +9,6 @@
     "categories": [
         "Programming Languages"
     ],
-    "activationEvents": [
-        "onLanguage:easy"
-    ],
     "main": "./out/extension.js",
     "contributes": {
         "languages": [
@@ -22,23 +19,17 @@
                 ],
                 "extensions": [
                     ".easy"
-                ]
+                ],
+                "configuration": "./language-configuration.json"
             }
         ],
-        "configuration": {
-            "type": "object",
-            "title": "Easy LSP",
-            "properties": {
-                "easy.pythonPath": {
-                    "type": "string",
-                    "default": "${extensionPath}/.venv/bin/python3"
-                },
-                "easy.serverPath": {
-                    "type": "string",
-                    "default": "${extensionPath}/server.py"
-                }
+        "grammars": [
+            {
+                "language": "easy",
+                "scopeName": "source.easy",
+                "path": "./syntaxes/easy.tmLanguage.json"
             }
-        }
+        ]
     },
     "scripts": {
         "compile": "tsc -p ./",
